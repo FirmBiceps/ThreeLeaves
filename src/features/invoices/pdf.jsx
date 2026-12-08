@@ -1,7 +1,10 @@
 import { Printer, Edit, X, Truck } from 'lucide-react';
-import logo from './three_leaves_logo.png'; // Make sure this path is correct!
+import logo from './three_leaves_logo.png';
+import { formatMoney } from '../../utils/format';
+import { getStoredOrCalculatedInvoiceTotals } from '../../utils/money'; // Make sure this path is correct!
 
 export function InvoiceDetailsModal({ invoice, sys, onClose, onEdit }) {
+  const invoiceDisplayTotals = getStoredOrCalculatedInvoiceTotals(invoice, invoice?.items, true);
   // Function to save the new delivery status instantly to the cloud
   const handleStatusChange = (newStatus) => {
     const updatedInvoice = { ...invoice, deliveryStatus: newStatus };
@@ -144,15 +147,15 @@ export function InvoiceDetailsModal({ invoice, sys, onClose, onEdit }) {
             <tbody>
               <tr>
                 <td className="p-2 font-bold text-center">SUBTOTAL</td>
-                <td className="p-2 w-32 pr-2">${formatMoney(invoice.total / 1.09)}</td>
+                <td className="p-2 w-32 pr-2">${formatMoney(invoiceDisplayTotals.subtotal)}</td>
               </tr>
               <tr>
                 <td className="p-2 font-bold text-center">9% GST</td>
-                <td className="p-2 pr-2">${formatMoney((invoice.total / 1.09) * 0.09)}</td>
+                <td className="p-2 pr-2">${formatMoney(invoiceDisplayTotals.gst)}</td>
               </tr>
               <tr className="border-t-2 border-black">
                 <td className="p-2 font-bold text-center">TOTAL</td>
-                <td className="p-2 font-bold pr-2">${formatMoney(invoice.total)}</td>
+                <td className="p-2 font-bold pr-2">${formatMoney(invoiceDisplayTotals.total)}</td>
               </tr>
             </tbody>
           </table>
