@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FileText, Plus, Filter, ArrowUpDown, Search, ScanBarcode, CheckCircle, AlertCircle, ChevronDown, Trash2, ChevronLeft, ChevronRight, DollarSign, TrendingUp, Clock3, RotateCcw, X, Calculator, Lock, Eye } from 'lucide-react';
 import { formatMoney } from '../../utils/format';
+import { calculateInvoiceTotalsFromItems } from '../../utils/money';
 import { supabase } from '../../lib/supabaseClient';
 import { InvoiceGenerator } from './InvoiceGenerator';
 import { InvoicePreviewModal } from './InvoicePreview';
@@ -1294,18 +1295,14 @@ export function InvoiceModule({ sys }) {
     const grossProfit = remainingCount === 0 ? nextBreakdown.calculatedProfit : null;
     const grossMarginPct = remainingCount === 0 ? nextBreakdown.calculatedMarginPct : null;
 
-    const existingTotal = Number(invoice?.total) || 0;
-    const gstAmount =
-      invoice?.gst_amount !== null &&
-      invoice?.gst_amount !== undefined &&
-      Number.isFinite(Number(invoice.gst_amount))
-        ? Number(invoice.gst_amount)
-        : Math.max(existingTotal - nextBreakdown.subtotal, 0);
+    const reconciledTotals = calculateInvoiceTotalsFromItems(nextItems, true);
+    const gstAmount = reconciledTotals.gst;
 
     const payload = {
       items: nextItems,
-      subtotal_ex_gst: nextBreakdown.subtotal,
+      subtotal_ex_gst: reconciledTotals.subtotal,
       gst_amount: gstAmount,
+      total: reconciledTotals.total,
       cost_total: costTotal,
       gross_profit: grossProfit,
       gross_margin_pct: grossMarginPct,
@@ -1437,15 +1434,8 @@ export function InvoiceModule({ sys }) {
         ? nextBreakdown.calculatedMarginPct
         : null;
 
-    const subtotalExGst = nextBreakdown.subtotal;
-
-    const existingTotal = Number(invoice?.total) || 0;
-    const gstAmount =
-      invoice?.gst_amount !== null &&
-      invoice?.gst_amount !== undefined &&
-      Number.isFinite(Number(invoice.gst_amount))
-        ? Number(invoice.gst_amount)
-        : Math.max(existingTotal - subtotalExGst, 0);
+    const reconciledTotals = calculateInvoiceTotalsFromItems(nextItems, true);
+    const gstAmount = reconciledTotals.gst;
 
     const previousBasis = String(invoice?.profit_basis || '');
 
@@ -1455,8 +1445,9 @@ export function InvoiceModule({ sys }) {
 
     const payload = {
       items: nextItems,
-      subtotal_ex_gst: subtotalExGst,
+      subtotal_ex_gst: reconciledTotals.subtotal,
       gst_amount: gstAmount,
+      total: reconciledTotals.total,
       cost_total: costTotal,
       gross_profit: grossProfit,
       gross_margin_pct: grossMarginPct,
