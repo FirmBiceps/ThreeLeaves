@@ -3,8 +3,10 @@ import { Printer, Edit, X, Truck, AlertTriangle, CheckCircle } from 'lucide-reac
 // Import the same logo you used for the generator!
 import logo from '../../public/three_leaves_logo.png'; 
 import { formatMoney } from '../../utils/format';
+import { getStoredOrCalculatedInvoiceTotals } from '../../utils/money';
 
 export function InvoiceDetailsModal({ invoice, sys, onClose, onEdit }) {
+  const invoiceDisplayTotals = getStoredOrCalculatedInvoiceTotals(invoice, invoice?.items, true);
   const [deliveryStatus, setDeliveryStatus] = useState(invoice.deliveryStatus || 'Pending');
 
   // Function to save the new delivery status to your Supabase cloud
@@ -171,15 +173,15 @@ export function InvoiceDetailsModal({ invoice, sys, onClose, onEdit }) {
             <tbody>
               <tr>
                 <td className="p-2 font-bold text-center">SUBTOTAL</td>
-                <td className="p-2 w-32 pr-2">${formatMoney(invoice.total / 1.09)}</td>
+                <td className="p-2 w-32 pr-2">${formatMoney(invoiceDisplayTotals.subtotal)}</td>
               </tr>
               <tr>
                 <td className="p-2 font-bold text-center">9% GST</td>
-                <td className="p-2 pr-2">${formatMoney((invoice.total / 1.09) * 0.09)}</td>
+                <td className="p-2 pr-2">${formatMoney(invoiceDisplayTotals.gst)}</td>
               </tr>
               <tr className="border-t-2 border-black">
                 <td className="p-2 font-bold text-center">TOTAL</td>
-                <td className="p-2 font-bold pr-2">${formatMoney(invoice.total)}</td>
+                <td className="p-2 font-bold pr-2">${formatMoney(invoiceDisplayTotals.total)}</td>
               </tr>
             </tbody>
           </table>
