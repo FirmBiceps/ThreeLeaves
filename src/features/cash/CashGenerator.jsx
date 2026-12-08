@@ -25,6 +25,7 @@ import {
 import { CompanyHeader } from '../../components/shared/CompanyHeader';
 import { UNIT_OPTIONS } from '../../data/company';
 import { formatMoney } from '../../utils/format';
+import { calculateInvoiceTotalsFromItems } from '../../utils/money';
 import { getTodayString } from '../../utils/date';
 import { supabase } from '../../lib/supabaseClient';
 import { CashPreview } from './CashPreview';
@@ -693,15 +694,9 @@ export function CashGenerator({
     [items]
   );
 
-  const subtotal = cleanDraftItems.reduce(
-    (sum, item) =>
-      sum +
-      (Number(item?.qty || item?.quantity) || 0) *
-        (Number(item?.unitPrice) || 0),
-    0
-  );
-  const gst = includeGst ? subtotal * 0.09 : 0;
-  const total = subtotal + gst;
+  const { subtotal: displaySubtotal, gst, total } = calculateInvoiceTotalsFromItems(cleanDraftItems, includeGst);
+  const subtotal = displaySubtotal;
+
 
   /**
    * Snapshot cost at Cash-invoice save time.
@@ -1939,7 +1934,7 @@ export function CashGenerator({
         onRegister={handleRegister}
         includeGst={includeGst}
         setItems={setItems}
-        subtotal={subtotal}
+        subtotal={displaySubtotal}
         sys={sys}
         total={total}
         existingInvoice={existingInvoice}
@@ -2900,7 +2895,7 @@ export function CashGenerator({
               <div className="w-full max-w-sm space-y-2 lg:w-80">
                 <div className="flex justify-between text-xs font-black uppercase tracking-wider text-slate-400">
                   <span>Sub-Total ($)</span>
-                  <span className="text-slate-900">${formatMoney(subtotal)}</span>
+                  <span className="text-slate-900">${formatMoney(displaySubtotal)}</span>
                 </div>
                 <div className="flex justify-between text-xs font-black uppercase tracking-wider text-slate-400">
                   <span>{includeGst ? 'GST 9%' : 'GST'}</span>
