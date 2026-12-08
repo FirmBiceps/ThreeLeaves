@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatMoney } from '../../utils/format';
+import { getStoredOrCalculatedInvoiceTotals, roundMoney } from '../../utils/money';
 import logo from '../invoices/three_leaves_logo.png';
 import paynowQr from '../invoices/paynow_qr.jpg';
 
@@ -818,8 +819,10 @@ export function CashPreview({
                           >
                             $
                             {formatMoney(
-                              (Number(item?.qty || item?.quantity) || 0) *
-                                (Number(item?.unitPrice) || 0)
+                              roundMoney(
+                                (Number(item?.qty || item?.quantity) || 0) *
+                                  (Number(item?.unitPrice) || 0)
+                              )
                             )}
                           </td>
                         </tr>
@@ -951,15 +954,10 @@ export function CashPreviewModal({ invoice, onClose, onEdit, sys }) {
   const safeInvoiceItems = Array.isArray(invoice?.items)
     ? invoice.items.filter(Boolean)
     : [];
-  const subtotal = safeInvoiceItems.reduce(
-    (sum, item) =>
-      sum +
-      (Number(item?.qty || item?.quantity) || 0) *
-        (Number(item?.unitPrice) || 0),
-    0
-  );
   const includeGst = invoice?.includeGst !== false;
-  const gst = includeGst ? subtotal * 0.09 : 0;
+  const totals = getStoredOrCalculatedInvoiceTotals(invoice, safeInvoiceItems, includeGst);
+  const subtotal = totals.subtotal;
+  const gst = totals.gst;
 
   return (
     <CashPreview
@@ -980,7 +978,7 @@ export function CashPreviewModal({ invoice, onClose, onEdit, sys }) {
       includeGst={includeGst}
       subtotal={subtotal}
       sys={sys}
-      total={subtotal + gst}
+      total={totals.total}
       isSpecialFormat={invoice.isSpecialFormat}
       poNumber={invoice.poNumber}
       carPlateNo={invoice.carPlateNo}
