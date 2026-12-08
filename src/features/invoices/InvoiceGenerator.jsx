@@ -25,6 +25,7 @@ import {
 import { CompanyHeader } from '../../components/shared/CompanyHeader';
 import { UNIT_OPTIONS } from '../../data/company';
 import { formatMoney } from '../../utils/format';
+import { calculateInvoiceTotalsFromItems } from '../../utils/money';
 import { getTodayString } from '../../utils/date';
 import { supabase } from '../../lib/supabaseClient';
 import { InvoicePreview } from './InvoicePreview';
@@ -702,15 +703,9 @@ export function InvoiceGenerator({
     [items]
   );
 
-  const subtotal = cleanDraftItems.reduce(
-    (sum, item) =>
-      sum +
-      (Number(item?.qty || item?.quantity) || 0) *
-        (Number(item?.unitPrice) || 0),
-    0
-  );
-  const gst = subtotal * 0.09;
-  const total = subtotal + gst;
+  const { subtotal: displaySubtotal, gst, total } = calculateInvoiceTotalsFromItems(cleanDraftItems, true);
+  const subtotal = displaySubtotal;
+
 
   /**
    * Build immutable cost snapshots for invoice lines.
@@ -1729,7 +1724,7 @@ export function InvoiceGenerator({
       items: profitSnapshot.items,
 
       // Invoice totals. Profit uses sales EXCLUDING GST.
-      subtotal_ex_gst: subtotal,
+      subtotal_ex_gst: displaySubtotal,
       gst_amount: gst,
       total,
       cost_total: profitSnapshot.costTotal,
@@ -1945,7 +1940,7 @@ export function InvoiceGenerator({
         onRegister={handleRegister}
         paymentTerms={paymentTerms}
         setItems={setItems}
-        subtotal={subtotal}
+        subtotal={displaySubtotal}
         sys={sys}
         total={total}
         existingInvoice={existingInvoice}
@@ -2895,7 +2890,7 @@ export function InvoiceGenerator({
               <div className="w-full max-w-sm space-y-2 lg:w-80">
                 <div className="flex justify-between text-xs font-black uppercase tracking-wider text-slate-400">
                   <span>Sub-Total ($)</span>
-                  <span className="text-slate-900">${formatMoney(subtotal)}</span>
+                  <span className="text-slate-900">${formatMoney(displaySubtotal)}</span>
                 </div>
                 <div className="flex justify-between text-xs font-black uppercase tracking-wider text-slate-400">
                   <span>GST 9%</span>
