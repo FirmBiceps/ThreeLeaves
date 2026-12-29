@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { CustomerOrderModule } from './features/customer-orders/CustomerOrderModule';
 import { LoginView } from './components/auth/LoginView';
-import { Sidebar } from './components/layout/Sidebar';
+import { Sidebar, hasPermission } from './components/layout/Sidebar';
 import { BillingModule } from './features/billing/BillingModule';
 import { CustomerModule } from './features/customers/CustomerModule';
 import { DashboardModule } from './features/dashboard/DashboardModule';
@@ -19,12 +20,14 @@ export default function App() {
   const sys = useEnterpriseSystem();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [loginError, setLoginError] = useState('');
+  const [portalDraft, setPortalDraft] = useState(null);
 
   const tabOptions = [
     { value: 'dashboard', label: 'Overview' },
     { value: 'customers', label: 'Customers' },
     { value: 'suppliers', label: 'Suppliers' },
     { value: 'invoices', label: 'Invoices' },
+    ...(hasPermission(sys.currentUser, 'invoices.read') ? [{ value: 'customer-orders', label: 'Customer Order Page' }] : []),
     { value: 'cash', label: 'Cash' },
     { value: 'billing', label: 'Statements' },
     { value: 'inventory', label: 'Inventory' },
@@ -72,7 +75,7 @@ export default function App() {
     <div className="tl-app-shell flex h-screen font-sans text-gray-800">
       <Sidebar
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={(tab) => { setPortalDraft(null); setActiveTab(tab); }}
         sys={sys}
       />
 
@@ -89,7 +92,7 @@ export default function App() {
 
             <select
               className="tl-control min-w-0 max-w-[190px] px-3 py-2 text-sm font-semibold md:hidden"
-              onChange={(event) => setActiveTab(event.target.value)}
+              onChange={(event) => { setPortalDraft(null); setActiveTab(event.target.value); }}
               value={activeTab}
             >
               {tabOptions.map((tab) => (
@@ -125,7 +128,8 @@ export default function App() {
 
             {activeTab === 'customers' && <CustomerModule sys={sys} />}
             {activeTab === 'suppliers' && <SupplierModule sys={sys} />}
-            {activeTab === 'invoices' && <InvoiceModule sys={sys} />}
+            {activeTab === 'invoices' && <InvoiceModule sys={sys} portalDraft={portalDraft} onPortalDraftClose={() => setPortalDraft(null)} />}
+            {activeTab === 'customer-orders' && hasPermission(sys.currentUser, 'invoices.read') && <CustomerOrderModule onDraft={(order) => { setPortalDraft(order); setActiveTab('invoices'); }} />}
 
             {/* Separate Cash ledger stored in Supabase cash_invoices */}
             {activeTab === 'cash' && <CashModule sys={sys} />}
