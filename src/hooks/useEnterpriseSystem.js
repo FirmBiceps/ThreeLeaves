@@ -433,6 +433,8 @@ export function useEnterpriseSystem() {
 
     invoices,
     setInvoices: handleSetInvoices,
+    // Portal conversion already committed atomically on the server. Do not re-upsert stale invoice rows.
+    cacheSavedInvoice: (invoice) => setInvoices(current => [...current.filter(x => x.id !== invoice.id), invoice]),
 
     gstRecords,
     setGstRecords: handleSetGstRecords,
