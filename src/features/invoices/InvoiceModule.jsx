@@ -1096,8 +1096,8 @@ function ProfitBreakdownModal({
   );
 }
 
-export function InvoiceModule({ sys }) {
-  const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
+export function InvoiceModule({ sys, portalDraft = null, onPortalDraftClose }) {
+  const [isGeneratorOpen, setIsGeneratorOpen] = useState(Boolean(portalDraft));
   const [filter, setFilter] = useState('All');
   const [termFilter, setTermFilter] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
@@ -1112,6 +1112,8 @@ export function InvoiceModule({ sys }) {
   const [editingInvoice, setEditingInvoice] = useState(null);
 
   const [pricingGroups, setPricingGroups] = useState([]);
+  const [portalGroupsReady, setPortalGroupsReady] = useState(false);
+  const [portalGroupsError, setPortalGroupsError] = useState('');
 
   // This module now performs its own complete Supabase invoice refresh so it
   // can be tested without changing the app-wide loader first.
@@ -1128,8 +1130,10 @@ export function InvoiceModule({ sys }) {
     const fetchGroups = async () => {
       try {
         const { data, error } = await supabase.from('pricing_groups').select('*');
-        if (!error && data) setPricingGroups(data);
-      } catch (err) { console.error("Error fetching pricing groups:", err); }
+        if (error) throw error;
+        if (data) setPricingGroups(data);
+        setPortalGroupsReady(true);
+      } catch (err) { console.error("Error fetching pricing groups:", err); setPortalGroupsError(err.message || 'Unable to load pricing groups'); }
     };
     fetchGroups();
   }, [isGeneratorOpen]);
@@ -1986,7 +1990,8 @@ export function InvoiceModule({ sys }) {
       )}
 
       {previewInvoice && <InvoicePreviewModal invoice={previewInvoice} onClose={() => setPreviewInvoice(null)} sys={sys} onEdit={(inv) => { setEditingInvoice(inv); setIsGeneratorOpen(true); setPreviewInvoice(null); }} />}
-      {isGeneratorOpen && <InvoiceGenerator sys={sys} groups={pricingGroups} setGroups={setPricingGroups} existingInvoice={editingInvoice} onClose={() => { setIsGeneratorOpen(false); setEditingInvoice(null); }} />}
+      {isGeneratorOpen && portalDraft && !portalGroupsReady && <div className="p-4 bg-amber-50">{portalGroupsError || 'Loading customer pricing…'} <button onClick={() => { setIsGeneratorOpen(false); onPortalDraftClose?.(); }}>Close</button></div>}
+      {isGeneratorOpen && (!portalDraft || portalGroupsReady) && <InvoiceGenerator sys={sys} groups={pricingGroups} setGroups={setPricingGroups} existingInvoice={editingInvoice} portalDraft={portalDraft} onClose={() => { setIsGeneratorOpen(false); setEditingInvoice(null); onPortalDraftClose?.(); }} />}
     </div>
   );
 }
