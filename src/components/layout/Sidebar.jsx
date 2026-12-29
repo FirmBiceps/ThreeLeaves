@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  ShoppingCart,
   Contact2,
   FileText,
   LayoutDashboard,
@@ -44,6 +45,7 @@ const NAVIGATION_GROUPS = [
     items: [
       { id: 'customers', label: 'Customers', description: 'Customer accounts and pricing', icon: Users, permission: 'customers.read' },
       { id: 'invoices', label: 'Invoices', description: 'Create and manage invoices', icon: FileText, permission: 'invoices.read' },
+      { id: 'customer-orders', label: 'Customer Order Page', description: 'Direct orders, activity and customer links', icon: ShoppingCart, permission: 'invoices.read' },
       { id: 'cash', label: 'Cash', description: 'Create and manage cash invoices', icon: WalletCards, permission: 'invoices.read' },
       { id: 'billing', label: 'Statements', description: 'Billing and account statements', icon: Receipt, permission: 'billing.read' },
       { id: 'gst', label: 'GST Ledger', description: 'GST records and reporting', icon: Percent, permission: 'gst.read' },
