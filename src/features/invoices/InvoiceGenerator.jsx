@@ -29,6 +29,7 @@ import { calculateInvoiceTotalsFromItems } from '../../utils/money';
 import { getTodayString } from '../../utils/date';
 import { supabase } from '../../lib/supabaseClient';
 import { InvoicePreview } from './InvoicePreview';
+import { portalAdmin } from '../customer-orders/adminApi';
 
 const DEFAULT_UNIT = '箱';
 const CANCELLED_STATUSES = new Set(['cancelled', 'canceled', 'void', 'voided']);
@@ -502,6 +503,7 @@ export function InvoiceGenerator({
   groups,
   setGroups,
   existingInvoice = null,
+  portalDraft = null,
   onClose,
 }) {
   const todayString = getTodayString();
@@ -509,7 +511,7 @@ export function InvoiceGenerator({
   const [invoiceDate, setInvoiceDate] = useState(
     existingInvoice ? String(existingInvoice.date || '') : todayString
   );
-  const [customerId, setCustomerId] = useState(existingInvoice?.customerId || '');
+  const [customerId, setCustomerId] = useState(existingInvoice?.customerId || portalDraft?.customer_id || '');
   const [isAutofillEnabled, setIsAutofillEnabled] = useState(false);
   const [invoiceStatus] = useState(existingInvoice?.status || 'Unpaid');
   const [isSpecialFormat, setIsSpecialFormat] = useState(
@@ -517,7 +519,7 @@ export function InvoiceGenerator({
   );
   const [poNumber, setPoNumber] = useState(existingInvoice?.poNumber || '');
   const [carPlateNo, setCarPlateNo] = useState(existingInvoice?.carPlateNo || '');
-  const [invoiceRemarks, setInvoiceRemarks] = useState(existingInvoice?.remarks || '');
+  const [invoiceRemarks, setInvoiceRemarks] = useState(existingInvoice?.remarks || (portalDraft ? `Portal order #${portalDraft.order_number} | Requested delivery: ${portalDraft.delivery_date_from} to ${portalDraft.delivery_date_to} (${portalDraft.delivery_time_slot})${portalDraft.confirmed_delivery_date ? ` | Confirmed: ${portalDraft.confirmed_delivery_date} ${portalDraft.confirmed_delivery_time || ''}` : ''} | ${portalDraft.remarks || ''}` : ''));
   const [isRemarkModalOpen, setIsRemarkModalOpen] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
   const [parseText, setParseText] = useState('');
@@ -639,6 +641,17 @@ export function InvoiceGenerator({
       resolvePriceInfo(product, unit, targetCustomer).price,
     [customer, resolvePriceInfo]
   );
+
+  const portalPrefilled = useRef(false);
+  useEffect(() => {
+    if (!portalDraft || portalPrefilled.current || !customer || !safeInventory.length) return;
+    portalPrefilled.current = true;
+    setItems(portalDraft.customer_order_items.filter(row => Number(row.confirmed_quantity ?? row.quantity)>0).map(row => {
+      const product = safeInventory.find(p => String(p.id) === String(row.product_id));
+      const unit = row.unit || getItemUnit(product);
+      return {itemId: product?.id || '', name: product ? getProductName(product) : row.product_name, unit, qty: Number(row.confirmed_quantity ?? row.quantity), unitPrice: product ? getSafePrice(product, unit) : 0, picked:false, suggestions:[], manualPriceOverride:false};
+    }));
+  }, [portalDraft, customer, safeInventory, getSafePrice]);
 
   // AUTO-SYNC PAYMENT TERMS: preserve the existing behaviour, but only when
   // creating a new invoice.
@@ -867,6 +880,7 @@ export function InvoiceGenerator({
     const errors = [];
     const warnings = [];
 
+    if (portalDraft && (!customer || customerId !== portalDraft.customer_id)) errors.push({message:'Portal order customer must match the original customer.'});
     if (!customerId) {
       errors.push({ message: 'Select a customer before previewing the invoice.' });
     }
@@ -941,6 +955,8 @@ export function InvoiceGenerator({
     carPlateNo,
     cleanDraftItems,
     customerId,
+    customer,
+    portalDraft,
     duplicateRowMap,
     invoiceDate,
     invoiceNumber,
@@ -1042,7 +1058,7 @@ export function InvoiceGenerator({
   };
 
   const requestCustomerChange = (nextCustomerId) => {
-    if (existingInvoice) return;
+    if (existingInvoice || portalDraft) return;
 
     const nextId = String(nextCustomerId || '');
     if (nextId === String(customerId || '')) return;
@@ -1774,6 +1790,10 @@ export function InvoiceGenerator({
         }
       }
 
+      if (portalDraft) {
+        await portalAdmin('convert_invoice', {order_id: portalDraft.id, invoice});
+        sys.cacheSavedInvoice(invoice);
+      } else {
       const { error } = await supabase.from('invoices').upsert([invoice]);
       if (error) throw error;
 
@@ -1785,6 +1805,7 @@ export function InvoiceGenerator({
         );
       } else {
         sys.setInvoices([...safeInvoices, invoice]);
+      }
       }
 
       if (printAfter) {
@@ -2078,7 +2099,7 @@ export function InvoiceGenerator({
                   value={customerId}
                   customers={safeCustomers}
                   onChange={requestCustomerChange}
-                  disabled={Boolean(existingInvoice)}
+                  disabled={Boolean(existingInvoice || portalDraft)}
                 />
 
                 {customer && (
